@@ -1,12 +1,29 @@
 import { env } from "cloudflare:workers";
+import { addDays, today } from "./dates";
 import { addItems, buildListMessage, parseItems, removeItem } from "./groceries";
+import {
+	buildQuestion,
+	buildStockMessage,
+	getUnfinishedItem,
+	moveToStock,
+	saveExpiry,
+	savePrice,
+	saveTypedAnswer,
+} from "./stock";
 import { callTelegram } from "./telegram";
 import type { TelegramUpdate } from "./telegram";
 
 const HELP = `Hi! I'm Use It First, your grocery helper.
 
 need rice, shampoo, eggs - add items
-/list - show your grocery list`;
+/list - show your grocery list
+/stock - show what you have at home`;
+
+async function askNextQuestion(chatId: number): Promise<void> {
+	const item = await getUnfinishedItem();
+	const message = item ? buildQuestion(item) : await buildStockMessage();
+	await callTelegram("sendMessage", { chat_id: chatId, ...message });
+}
 
 async function handleMessage(chatId: number, text: string): Promise<void> {
 	if (/^need\b/i.test(text)) {
@@ -15,23 +32,54 @@ async function handleMessage(chatId: number, text: string): Promise<void> {
 			await addItems(items);
 		}
 		await callTelegram("sendMessage", { chat_id: chatId, ...(await buildListMessage()) });
-	} else if (text === "/list") {
-		await callTelegram("sendMessage", { chat_id: chatId, ...(await buildListMessage()) });
-	} else {
-		await callTelegram("sendMessage", { chat_id: chatId, text: HELP });
+		return;
 	}
+	if (text === "/list") {
+		await callTelegram("sendMessage", { chat_id: chatId, ...(await buildListMessage()) });
+		return;
+	}
+	if (text === "/stock") {
+		await callTelegram("sendMessage", { chat_id: chatId, ...(await buildStockMessage()) });
+		return;
+	}
+
+	const item = await getUnfinishedItem();
+	if (item && !text.startsWith("/")) {
+		await saveTypedAnswer(item, text);
+		await askNextQuestion(chatId);
+		return;
+	}
+	await callTelegram("sendMessage", { chat_id: chatId, text: HELP });
 }
 
 async function handleButton(button: NonNullable<TelegramUpdate["callback_query"]>): Promise<void> {
-	if (button.message && button.data?.startsWith("remove:")) {
-		await removeItem(Number(button.data.replace("remove:", "")));
+	await callTelegram("answerCallbackQuery", { callback_query_id: button.id });
+	if (!button.message || !button.data) {
+		return;
+	}
+
+	const chatId = button.message.chat.id;
+	const [action, idText, value] = button.data.split(":");
+	const id = Number(idText);
+
+	if (action === "remove" || action === "bought") {
+		const alreadyAsking = await getUnfinishedItem();
+		await (action === "bought" ? moveToStock(id) : removeItem(id));
 		await callTelegram("editMessageText", {
-			chat_id: button.message.chat.id,
+			chat_id: chatId,
 			message_id: button.message.message_id,
 			...(await buildListMessage()),
 		});
+		if (action === "bought" && !alreadyAsking) {
+			await askNextQuestion(chatId);
+		}
+	} else if (action === "price") {
+		await savePrice(id, null);
+		await askNextQuestion(chatId);
+	} else if (action === "expiry") {
+		await saveExpiry(id, value === "never" ? null : addDays(today(), Number(value)));
+		await askNextQuestion(chatId);
 	}
-	await callTelegram("answerCallbackQuery", { callback_query_id: button.id });
 }
 
 export default {
