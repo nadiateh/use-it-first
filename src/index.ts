@@ -1,23 +1,37 @@
 import { env } from "cloudflare:workers";
+import { addItems, buildListMessage, parseItems, removeItem } from "./groceries";
+import { callTelegram } from "./telegram";
+import type { TelegramUpdate } from "./telegram";
 
-type TelegramUpdate = {
-	message?: {
-		chat: { id: number };
-		text?: string;
-	};
-};
+const HELP = `Hi! I'm Use It First, your grocery helper.
 
-async function sendMessage(chatId: number, text: string): Promise<void> {
-	const url = `https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`;
-	const response = await fetch(url, {
-		method: "POST",
-		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify({ chat_id: chatId, text }),
-	});
+need rice, shampoo, eggs - add items
+/list - show your grocery list`;
 
-	if (!response.ok) {
-		console.error("Telegram error:", await response.text());
+async function handleMessage(chatId: number, text: string): Promise<void> {
+	if (/^need\b/i.test(text)) {
+		const items = parseItems(text);
+		if (items.length > 0) {
+			await addItems(items);
+		}
+		await callTelegram("sendMessage", { chat_id: chatId, ...(await buildListMessage()) });
+	} else if (text === "/list") {
+		await callTelegram("sendMessage", { chat_id: chatId, ...(await buildListMessage()) });
+	} else {
+		await callTelegram("sendMessage", { chat_id: chatId, text: HELP });
 	}
+}
+
+async function handleButton(button: NonNullable<TelegramUpdate["callback_query"]>): Promise<void> {
+	if (button.message && button.data?.startsWith("remove:")) {
+		await removeItem(Number(button.data.replace("remove:", "")));
+		await callTelegram("editMessageText", {
+			chat_id: button.message.chat.id,
+			message_id: button.message.message_id,
+			...(await buildListMessage()),
+		});
+	}
+	await callTelegram("answerCallbackQuery", { callback_query_id: button.id });
 }
 
 export default {
@@ -33,11 +47,23 @@ export default {
 
 		const update = await request.json<TelegramUpdate>();
 		const message = update.message;
+		const button = update.callback_query;
+		const chatId = message?.chat.id ?? button?.message?.chat.id;
 
-		if (message?.text === "/start") {
-			await sendMessage(message.chat.id, "Hi! I'm Use It First, your grocery helper.");
-		} else if (message?.text) {
-			await sendMessage(message.chat.id, `You said: ${message.text}`);
+		if (String(chatId) !== env.ALLOWED_CHAT_ID) {
+			if (message) {
+				await callTelegram("sendMessage", {
+					chat_id: chatId,
+					text: `This bot is private. Your chat ID is ${chatId}.`,
+				});
+			}
+			return new Response("OK");
+		}
+
+		if (message?.text) {
+			await handleMessage(message.chat.id, message.text.trim());
+		} else if (button) {
+			await handleButton(button);
 		}
 
 		return new Response("OK");

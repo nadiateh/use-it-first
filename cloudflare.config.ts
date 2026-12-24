@@ -11,8 +11,13 @@ export default defineConfig({
 			logs: { enabled: true },
 		},
 		env: {
+			DB: bindings.d1({
+				name: "use-it-first-db",
+				id: "9ec6c01f-b458-4cf6-b8fa-a5672ffd814e",
+			}),
 			TELEGRAM_BOT_TOKEN: bindings.secret(),
 			WEBHOOK_SECRET: bindings.secret(),
+			ALLOWED_CHAT_ID: bindings.secret(),
 		},
 	},
 });
