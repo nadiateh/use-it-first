@@ -1,4 +1,5 @@
 import { env, exports } from "cloudflare:workers";
+import { checkPurchase } from "../src/api";
 import { createHash, isOwner } from "../src/auth";
 import { expect, it } from "vite-plus/test";
 import { parseItems } from "../src/groceries";
@@ -77,4 +78,11 @@ it("only lets the owner open the app", async () => {
 	expect(await isOwner(await openAppAs("7", "test-token"))).toBe(false);
 	expect(await isOwner(await openAppAs("42", "wrong-token"))).toBe(false);
 	expect(await isOwner(new Request("https://example.com/api/overview"))).toBe(false);
+});
+
+it("checks the price and expiry date from the app", () => {
+	expect(checkPurchase("55.50", "2027-01-10")).toBeNull();
+	expect(checkPurchase("", "")).toBeNull();
+	expect(checkPurchase("cheap", "")).toContain("number");
+	expect(checkPurchase("55", "2027-02-30")).toContain("date");
 });

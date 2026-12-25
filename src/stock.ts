@@ -19,6 +19,20 @@ export async function moveToStock(groceryId: number): Promise<void> {
 	]);
 }
 
+export async function buyItem(
+	groceryId: number,
+	priceCents: number | null,
+	expiresOn: string | null,
+): Promise<void> {
+	await env.DB.batch([
+		env.DB.prepare(
+			`INSERT INTO stock_items (name, bought_on, price_cents, expires_on, step)
+			SELECT name, ?, ?, ?, 'done' FROM grocery_items WHERE id = ?`,
+		).bind(today(), priceCents, expiresOn, groceryId),
+		env.DB.prepare("DELETE FROM grocery_items WHERE id = ?").bind(groceryId),
+	]);
+}
+
 export async function getUnfinishedItem(): Promise<StockItem | null> {
 	return env.DB.prepare(
 		"SELECT id, name, expires_on, step FROM stock_items WHERE step != 'done' ORDER BY id LIMIT 1",

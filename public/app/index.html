@@ -8,14 +8,45 @@
 		<link rel="stylesheet" href="/app/style.css" />
 	</head>
 	<body>
-		<main id="content" aria-live="polite">
+		<main id="content">
 			<p class="message">Loading your groceries…</p>
 		</main>
+
+		<div id="notice" role="status" hidden>
+			<span></span>
+			<button type="button">Add to list</button>
+		</div>
 
 		<nav>
 			<button type="button" data-tab="home" aria-pressed="true">Home</button>
 			<button type="button" data-tab="groceries" aria-pressed="false">Groceries</button>
 		</nav>
+
+		<dialog id="buy-dialog" aria-labelledby="buy-title">
+			<form method="dialog">
+				<h2 id="buy-title"></h2>
+				<label for="price">Price (optional)</label>
+				<input id="price" name="price" inputmode="decimal" autocomplete="off" />
+				<label for="expires-on">Expiry date (optional)</label>
+				<input id="expires-on" name="expiresOn" type="date" />
+				<div class="choices">
+					<button type="button" data-days="3">3 days</button>
+					<button type="button" data-days="7">1 week</button>
+					<button type="button" data-days="30">1 month</button>
+				</div>
+				<p class="problem" role="alert"></p>
+				<button type="submit" class="primary">Save to stock</button>
+				<button type="button" class="plain" data-close>Cancel</button>
+			</form>
+		</dialog>
+
+		<dialog id="stock-dialog" aria-labelledby="stock-title">
+			<h2 id="stock-title"></h2>
+			<p class="problem" role="alert"></p>
+			<button type="button" class="primary" data-outcome="finished">Finished</button>
+			<button type="button" class="danger" data-outcome="thrown">Thrown away</button>
+			<button type="button" class="plain" data-close>Cancel</button>
+		</dialog>
 
 		<script type="module" src="/app/app.js"></script>
 	</body>
