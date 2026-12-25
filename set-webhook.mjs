@@ -1,3 +1,4 @@
+/* eslint-disable no-console */
 const workerUrl = process.argv[2];
 
 const response = await fetch(

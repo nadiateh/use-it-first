@@ -17,7 +17,7 @@ import {
 import { callTelegram } from "./telegram";
 import type { TelegramUpdate } from "./telegram";
 
-const HELP = `Hi! I'm Use It First, your grocery helper.
+const HELP = `Hi! I'm Use It First, your household grocery helper.
 
 need rice, shampoo, eggs - add items
 /list - show your grocery list
@@ -132,7 +132,7 @@ async function handleButton(button: NonNullable<TelegramUpdate["callback_query"]
 		await callTelegram("editMessageText", {
 			chat_id: chatId,
 			message_id: button.message.message_id,
-						text: `🛒 ${name} is on your grocery list.`,
+			text: `🛒 ${name} is on your grocery list.`,
 		});
 	} else if (action === "restock") {
 		const name = await getStockName(id);

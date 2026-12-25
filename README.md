@@ -1,8 +1,11 @@
 # Use It First
 
+![Test and deploy](https://github.com/nadiateh/use-it-first/actions/workflows/ci.yml/badge.svg)
+
 A private Telegram bot for managing household groceries.
 
 ## Features
+
 - Add several items in one message
 - View and remove items with buttons
 - Prevents duplicate items
@@ -14,5 +17,5 @@ A private Telegram bot for managing household groceries.
 - Monthly spending and waste report
 
 ## Built with
-TypeScript, Cloudflare Workers, Cloudflare D1 (SQL) and the Telegram Bot API
 
+TypeScript, Cloudflare Workers, Cloudflare D1 (SQL) and the Telegram Bot API
