@@ -1,5 +1,7 @@
 import { env } from "cloudflare:workers";
-import { addDays, daysBetween, isRealDate, today } from "./dates";
+import { addDays, daysBetween, formatDays, isRealDate, today } from "./dates";
+import { escapeHtml } from "./telegram";
+import type { Button } from "./telegram";
 
 type StockItem = {
 	id: number;
@@ -57,7 +59,7 @@ export async function saveTypedAnswer(item: StockItem, text: string): Promise<vo
 export function buildQuestion(item: StockItem) {
 	if (item.step === "price") {
 		return {
-			text: `💰 How much was ${item.name}? Send a number, like 55 or 55.50.`,
+			text: `💰 How much was <b>${escapeHtml(item.name)}</b>?\n\nSend a number, like 55 or 55.50.`,
 			reply_markup: {
 				inline_keyboard: [[{ text: "Skip", callback_data: `price:${item.id}:skip` }]],
 			},
@@ -70,7 +72,7 @@ export function buildQuestion(item: StockItem) {
 	});
 
 	return {
-		text: `📅 When does ${item.name} expire? Tap one, or send a date like ${addDays(today(), 10)}.`,
+		text: `📅 When does <b>${escapeHtml(item.name)}</b> expire?\n\nTap one, or send a date like <code>${addDays(today(), 10)}</code>.`,
 		reply_markup: {
 			inline_keyboard: [
 				[choice("3 days", 3), choice("1 week", 7), choice("2 weeks", 14)],
@@ -81,18 +83,39 @@ export function buildQuestion(item: StockItem) {
 	};
 }
 
-export function describeExpiry(expiresOn: string | null): string {
-	if (expiresOn === null) {
-		return "no expiry date";
-	}
+export function describeExpiry(expiresOn: string): string {
 	const days = daysBetween(today(), expiresOn);
 	if (days < 0) {
-		return `⚠️ expired ${expiresOn}`;
+		return `expired ${formatDays(-days)} ago`;
 	}
-	if (days === 0) {
-		return "🔴 use today";
+	return days === 0 ? "expires today" : `${formatDays(days)} left`;
+}
+
+export function groupName(expiresOn: string | null): string {
+	if (expiresOn === null) {
+		return "📦 No expiry date";
 	}
-	return `${days <= 3 ? "🟠" : "🟢"} ${days} day${days === 1 ? "" : "s"} left`;
+	const days = daysBetween(today(), expiresOn);
+	if (days <= 0) {
+		return "🔴 Use now";
+	}
+	return days <= 7 ? "🟠 This week" : "🟢 Later";
+}
+
+function buildLines(items: Array<StockItem>): string {
+	let currentGroup = "";
+	let text = "";
+
+	for (const item of items) {
+		const group = groupName(item.expires_on);
+		if (group !== currentGroup) {
+			text += `\n\n<b>${group}</b>`;
+			currentGroup = group;
+		}
+		const detail = item.expires_on === null ? "" : `: ${describeExpiry(item.expires_on)}`;
+		text += `\n• ${escapeHtml(item.name)}${detail}`;
+	}
+	return text;
 }
 
 export async function buildStockMessage() {
@@ -102,16 +125,15 @@ export async function buildStockMessage() {
 		ORDER BY expires_on IS NULL, expires_on, name LIMIT 45`,
 	).all<StockItem>();
 
-	const lines = results.map((item) => `• ${item.name}: ${describeExpiry(item.expires_on)}`);
-	const buttons = results.map((item) => [
-		{ text: `✔️ Finished ${item.name}`, callback_data: `finished:${item.id}` },
-		{ text: "🗑️ Thrown away", callback_data: `thrown:${item.id}` },
+	const buttons: Array<Array<Button>> = results.map((item) => [
+		{ text: `Finished ${item.name}`, callback_data: `finished:${item.id}`, style: "success" },
+		{ text: "Thrown away", callback_data: `thrown:${item.id}`, style: "danger" },
 	]);
 
 	const text =
 		results.length === 0
-			? "You have nothing in stock. Tap ✅ on an item in /list."
-			: `🏠 At home, use the top ones first:\n\n${lines.join("\n")}`;
+			? "🏠 <b>At home</b>\n\nNothing here yet. Tap ✅ on an item in /list."
+			: `🏠 <b>At home</b> (${results.length})${buildLines(results)}`;
 
 	return { text, reply_markup: { inline_keyboard: buttons } };
 }
@@ -141,8 +163,7 @@ export async function buildMorningMessage() {
 		return null;
 	}
 
-	const lines = results.map((item) => `• ${item.name}: ${describeExpiry(item.expires_on)}`);
 	return {
-		text: `☀️ Good morning! Use these first:\n\n${lines.join("\n")}\n\nUpdate them in /stock`,
+		text: `☀️ <b>Good morning! Use these first</b>${buildLines(results)}\n\nUpdate them in /stock`,
 	};
 }

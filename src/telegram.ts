@@ -12,14 +12,22 @@ export type TelegramUpdate = {
 	};
 };
 
-export type Button = { text: string; callback_data: string };
+export type Button = {
+	text: string;
+	callback_data: string;
+	style?: "danger" | "success" | "primary";
+};
+
+export function escapeHtml(text: string): string {
+	return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+}
 
 export async function callTelegram(method: string, data: object): Promise<void> {
 	const url = `https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/${method}`;
 	const response = await fetch(url, {
 		method: "POST",
 		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify(data),
+		body: JSON.stringify({ parse_mode: "HTML", ...data }),
 	});
 
 	if (!response.ok) {

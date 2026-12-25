@@ -2,7 +2,8 @@ import { exports } from "cloudflare:workers";
 import { expect, it } from "vite-plus/test";
 import { parseItems } from "../src/groceries";
 import { addDays, isRealDate, today } from "../src/dates";
-import { describeExpiry, parsePrice } from "../src/stock";
+import { describeExpiry, groupName, parsePrice } from "../src/stock";
+import { escapeHtml } from "../src/telegram";
 import { formatMoney, predictDaysLeft, previousMonth } from "../src/insights";
 
 it("shows that the bot is running", async () => {
@@ -30,9 +31,20 @@ it("handles dates correctly", () => {
 });
 
 it("describes how soon an item expires", () => {
-	expect(describeExpiry(today())).toBe("🔴 use today");
-	expect(describeExpiry(addDays(today(), 1))).toBe("🟠 1 day left");
-	expect(describeExpiry(null)).toBe("no expiry date");
+	expect(describeExpiry(today())).toBe("expires today");
+	expect(describeExpiry(addDays(today(), 1))).toBe("1 day left");
+	expect(describeExpiry(addDays(today(), -2))).toBe("expired 2 days ago");
+});
+
+it("groups items by how soon they expire", () => {
+	expect(groupName(today())).toBe("🔴 Use now");
+	expect(groupName(addDays(today(), 7))).toBe("🟠 This week");
+	expect(groupName(addDays(today(), 8))).toBe("🟢 Later");
+	expect(groupName(null)).toBe("📦 No expiry date");
+});
+
+it("makes item names safe to show in formatted messages", () => {
+	expect(escapeHtml("M&M's <mini>")).toBe("M&amp;M's &lt;mini&gt;");
 });
 
 it("predicts when an item will run out", () => {

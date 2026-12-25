@@ -19,3 +19,7 @@ export function isRealDate(text: string): boolean {
 	}
 	return addDays(text, 0) === text;
 }
+
+export function formatDays(days: number): string {
+	return `${days} day${days === 1 ? "" : "s"}`;
+}

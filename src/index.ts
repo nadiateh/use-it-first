@@ -14,16 +14,33 @@ import {
 	savePrice,
 	saveTypedAnswer,
 } from "./stock";
-import { callTelegram } from "./telegram";
+import { callTelegram, escapeHtml } from "./telegram";
 import type { TelegramUpdate } from "./telegram";
 
-const HELP = `Hi! I'm Use It First, your household grocery helper.
+const HELP = `👋 <b>Use It First</b>
+Your household grocery helper.
 
-need rice, shampoo, eggs - add items
-/list - show your grocery list
-/stock - show what you have at home
-/morning - preview your morning reminder
-/report - this month's spending and waste`;
+<b>Add items</b>
+<code>need rice, shampoo, eggs</code>
+
+<b>See everything else</b>
+Use the buttons below, or tap <b>Menu</b> for commands.`;
+
+const SHORTCUTS: Record<string, string> = {
+	"🛒 List": "/list",
+	"🏠 Stock": "/stock",
+	"☀️ Today": "/morning",
+	"📊 Report": "/report",
+};
+
+const MAIN_KEYBOARD = {
+	keyboard: [
+		[{ text: "🛒 List" }, { text: "🏠 Stock" }],
+		[{ text: "☀️ Today" }, { text: "📊 Report" }],
+	],
+	resize_keyboard: true,
+	is_persistent: true,
+};
 
 async function sendReminders(chatId: number | string): Promise<number> {
 	const messages = [await buildMorningMessage(), await buildRunOutMessage()];
@@ -79,7 +96,11 @@ async function handleMessage(chatId: number, text: string): Promise<void> {
 		await askNextQuestion(chatId);
 		return;
 	}
-	await callTelegram("sendMessage", { chat_id: chatId, text: HELP });
+	await callTelegram("sendMessage", {
+		chat_id: chatId,
+		text: HELP,
+		reply_markup: MAIN_KEYBOARD,
+	});
 }
 
 async function handleButton(button: NonNullable<TelegramUpdate["callback_query"]>): Promise<void> {
@@ -119,9 +140,11 @@ async function handleButton(button: NonNullable<TelegramUpdate["callback_query"]
 		const name = await getStockName(id);
 		await callTelegram("sendMessage", {
 			chat_id: chatId,
-			text: `${action === "finished" ? "✔️ Finished" : "🗑️ Thrown away"}: ${name}. Buy it again?`,
+			text: `${action === "finished" ? "✔️ Finished" : "🗑️ Thrown away"}: <b>${escapeHtml(name ?? "item")}</b>\n\nBuy it again?`,
 			reply_markup: {
-				inline_keyboard: [[{ text: "🛒 Add to list", callback_data: `again:${id}` }]],
+				inline_keyboard: [
+					[{ text: "🛒 Add to list", callback_data: `again:${id}`, style: "primary" }],
+				],
 			},
 		});
 	} else if (action === "again") {
@@ -132,7 +155,7 @@ async function handleButton(button: NonNullable<TelegramUpdate["callback_query"]
 		await callTelegram("editMessageText", {
 			chat_id: chatId,
 			message_id: button.message.message_id,
-			text: `🛒 ${name} is on your grocery list.`,
+			text: `🛒 <b>${escapeHtml(name ?? "item")}</b> is on your grocery list.`,
 		});
 	} else if (action === "restock") {
 		const name = await getStockName(id);
@@ -170,7 +193,8 @@ export default {
 		}
 
 		if (message?.text) {
-			await handleMessage(message.chat.id, message.text.trim());
+			const text = message.text.trim();
+			await handleMessage(message.chat.id, SHORTCUTS[text] ?? text);
 		} else if (button) {
 			await handleButton(button);
 		}

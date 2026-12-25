@@ -26,14 +26,14 @@ export async function buildListMessage() {
 	).all<GroceryItem>();
 
 	const buttons: Array<Array<Button>> = results.map((item) => [
-		{ text: `✅ ${item.name}`, callback_data: `bought:${item.id}` },
-		{ text: "❌ Remove", callback_data: `remove:${item.id}` },
+		{ text: `✅ ${item.name}`, callback_data: `bought:${item.id}`, style: "success" },
+		{ text: "❌ Remove", callback_data: `remove:${item.id}`, style: "danger" },
 	]);
 
 	const text =
 		results.length === 0
-			? "Your grocery list is empty. Try: need rice, shampoo, eggs"
-			: "🛒 Your grocery list. Tap ✅ when you've bought an item.";
+			? "🛒 <b>Grocery list</b>\n\nNothing here yet. Try:\n<code>need rice, shampoo, eggs</code>"
+			: `🛒 <b>Grocery list</b> (${results.length})\n\nTap ✅ when you've bought an item.`;
 
 	return { text, reply_markup: { inline_keyboard: buttons } };
 }

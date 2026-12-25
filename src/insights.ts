@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
-import { addDays, daysBetween, today } from "./dates";
+import { addDays, daysBetween, formatDays, today } from "./dates";
+import { escapeHtml } from "./telegram";
 import type { Button } from "./telegram";
 
 const CURRENCY = "₱";
@@ -43,9 +44,17 @@ export async function buildRunOutMessage() {
 	for (const item of results) {
 		const daysLeft = predictDaysLeft(item.bought_on, item.average_days, today());
 		if (daysLeft <= 3) {
-			const guess = daysLeft > 0 ? `about ${daysLeft} day(s) left` : "may be finished already";
-			lines.push(`• ${item.name}: usually lasts ${Math.round(item.average_days)} day(s), ${guess}`);
-			buttons.push([{ text: `🛒 Add ${item.name} to list`, callback_data: `restock:${item.id}` }]);
+			const guess = daysLeft > 0 ? `about ${formatDays(daysLeft)} left` : "may be finished already";
+			lines.push(
+				`• <b>${escapeHtml(item.name)}</b>: ${guess}\n   <i>usually lasts ${formatDays(Math.round(item.average_days))}</i>`,
+			);
+			buttons.push([
+				{
+					text: `🛒 Add ${item.name} to list`,
+					callback_data: `restock:${item.id}`,
+					style: "primary",
+				},
+			]);
 		}
 	}
 
@@ -53,7 +62,7 @@ export async function buildRunOutMessage() {
 		return null;
 	}
 	return {
-		text: `🔮 These may run out soon:\n\n${lines.join("\n")}`,
+		text: `🔮 <b>These may run out soon</b>\n\n${lines.join("\n")}`,
 		reply_markup: { inline_keyboard: buttons },
 	};
 }
@@ -83,20 +92,20 @@ export async function buildReport(month: string) {
 
 	const wasted = results.reduce((sum, row) => sum + row.wasted, 0);
 	const lines = [
-		`📊 Report for ${month}`,
+		`📊 <b>Report for ${month}</b>`,
 		"",
-		`🛍️ Bought: ${totals?.items ?? 0} item(s)`,
-		`💰 Spent: ${formatMoney(totals?.spent ?? 0)}`,
-		`🗑️ Wasted: ${formatMoney(wasted)}`,
+		`🛍️ Bought: <b>${totals?.items ?? 0}</b>`,
+		`💰 Spent: <b>${formatMoney(totals?.spent ?? 0)}</b>`,
+		`🗑️ Wasted: <b>${formatMoney(wasted)}</b>`,
 	];
 
 	if (totals && totals.unpriced > 0) {
-		lines.push(`ℹ️ ${totals.unpriced} item(s) had no price, so the real total is higher.`);
+		lines.push(`<i>Items without a price: ${totals.unpriced}. The real total is higher.</i>`);
 	}
 	if (results.length > 0) {
-		lines.push("", "Most wasted:");
+		lines.push("", "<b>Most wasted</b>");
 		for (const row of results.slice(0, 5)) {
-			lines.push(`• ${row.name}: ${row.thrown} thrown away, ${row.finished} finished`);
+			lines.push(`• ${escapeHtml(row.name)}: ${row.thrown} thrown away, ${row.finished} finished`);
 		}
 	}
 	return { text: lines.join("\n") };
