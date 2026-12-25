@@ -183,6 +183,107 @@ function showGroceries() {
 	}
 }
 
+// Insights tab
+
+function monthName(month) {
+	const date = new Date(`${month}-01T00:00:00Z`);
+	return date.toLocaleDateString("en", { month: "short", timeZone: "UTC" });
+}
+
+function buildTotals(insights) {
+	const totals = element("div", "", "totals");
+	for (const [label, months] of [
+		["Spent this month", insights.spent],
+		["Wasted this month", insights.wasted],
+	]) {
+		const card = document.createElement("div");
+		card.append(element("span", label, "summary"), element("strong", months.at(-1).text));
+		totals.append(card);
+	}
+	return totals;
+}
+
+function buildChart(title, months, color) {
+	const highest = Math.max(...months.map((month) => month.cents));
+	const chart = element("table", "", `chart ${color}`);
+	chart.append(element("caption", title));
+
+	for (const month of months) {
+		const row = chart.insertRow();
+		const label = element("th", monthName(month.month));
+		label.scope = "row";
+		const bar = element("div", "", "bar");
+		bar.style.width = `${(month.cents / highest) * 100}%`;
+		row.append(label);
+		row.insertCell().append(bar);
+		row.insertCell().textContent = month.text;
+	}
+	return chart;
+}
+
+function buildRunningOutRow(item) {
+	const details = element("div", "", "name");
+	const guess = item.daysLeft > 0 ? `About ${daysText(item.daysLeft)} left` : "May be finished";
+	details.append(element("div", item.name), element("div", guess, "summary"));
+
+	const add = button("Add to list", "bought", async () => {
+		selectedItem = item;
+		await save("add", { names: item.name }, (text) => {
+			find("#insights-problem").textContent = text;
+		});
+	});
+	return [details, add];
+}
+
+function hasData(months) {
+	return months.some((month) => month.cents > 0);
+}
+
+function drawInsights(insights) {
+	const problem = element("p", "", "problem");
+	problem.id = "insights-problem";
+	problem.role = "alert";
+
+	content.replaceChildren(element("h1", "Insights"), buildTotals(insights), problem);
+
+	content.append(element("h2", "May run out soon"));
+	if (insights.runningOut.length > 0) {
+		content.append(buildList(insights.runningOut, buildRunningOutRow));
+	} else {
+		const text = "Nothing right now. Predictions start after you finish the same item twice.";
+		content.append(element("p", text, "summary"));
+	}
+
+	if (hasData(insights.spent)) {
+		content.append(buildChart("Spending by month", insights.spent, "green"));
+	}
+	if (hasData(insights.wasted)) {
+		content.append(buildChart("Waste by month", insights.wasted, "orange"));
+	}
+	if (insights.mostThrown.length > 0) {
+		const buildRow = (item) => [
+			element("span", item.name, "name"),
+			element("span", item.times === 1 ? "Once" : `${item.times} times`, "days"),
+		];
+		content.append(element("h2", "Thrown away most in 6 months"));
+		content.append(buildList(insights.mostThrown, buildRow));
+	}
+}
+
+async function showInsights() {
+	content.append(element("h1", "Insights"), element("p", "Adding up your groceries…", "message"));
+	try {
+		const insights = await callApi("insights");
+		if (currentTab === "insights") {
+			drawInsights(insights);
+		}
+	} catch (error) {
+		if (currentTab === "insights") {
+			content.replaceChildren(element("h1", "Insights"), element("p", error.message, "message"));
+		}
+	}
+}
+
 // Dialogs and notice
 
 function addDays(date, days) {
@@ -250,8 +351,10 @@ function show(tab) {
 	content.replaceChildren();
 	if (tab === "home") {
 		showHome();
-	} else {
+	} else if (tab === "groceries") {
 		showGroceries();
+	} else {
+		void showInsights();
 	}
 }
 
@@ -260,11 +363,17 @@ for (const item of tabs) {
 		if (overview) {
 			notice.hidden = true;
 			show(item.dataset.tab);
+			window.scrollTo(0, 0);
 		}
 	});
 }
 
-document.documentElement.classList.toggle("dark", telegram.colorScheme === "dark");
+function followTheme() {
+	document.documentElement.classList.toggle("dark", telegram.colorScheme === "dark");
+}
+
+followTheme();
+telegram.onEvent("themeChanged", followTheme);
 telegram.ready();
 telegram.expand();
 

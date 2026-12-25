@@ -7,6 +7,8 @@
 	--accent: #2c7a4b;
 	--red: #c0392b;
 	--orange: #b45f06;
+	--bar-green: #2c7a4b;
+	--bar-orange: #b45f06;
 }
 
 * {
@@ -274,6 +276,60 @@ dialog h2 {
 	text-decoration: underline;
 }
 
+.totals {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 16px;
+	margin-top: 16px;
+}
+
+.totals span,
+.totals strong {
+	display: block;
+}
+
+.totals strong {
+	font-size: 24px;
+	line-height: 1.3;
+	overflow-wrap: anywhere;
+}
+
+.chart {
+	width: 100%;
+	margin-top: 28px;
+	border-spacing: 0 8px;
+}
+
+.chart caption {
+	font-weight: 700;
+	text-align: left;
+}
+
+.chart th {
+	width: 48px;
+	color: var(--muted);
+	font-weight: 400;
+	text-align: left;
+}
+
+.chart td:last-child {
+	width: 1%;
+	padding-left: 12px;
+	font-variant-numeric: tabular-nums;
+	text-align: right;
+	white-space: nowrap;
+}
+
+.bar {
+	height: 16px;
+	border-radius: 0 4px 4px 0;
+	background: var(--bar-green);
+}
+
+.orange .bar {
+	background: var(--bar-orange);
+}
+
 @media (prefers-color-scheme: dark) {
 	:root {
 		--page: var(--tg-theme-secondary-bg-color, #151816);
@@ -286,4 +342,6 @@ dialog h2 {
 :root.dark {
 	--red: #ff8a7a;
 	--orange: #f2b35e;
+	--bar-green: #4fae77;
+	--bar-orange: #c9822b;
 }

@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import { isOwner } from "./auth";
 import { daysBetween, isRealDate, today } from "./dates";
 import { addItems, parseItems, removeItem } from "./groceries";
+import { getInsights } from "./insights";
 import { buyItem, endItem, parsePrice } from "./stock";
 
 type GroceryRow = { id: number; name: string };
@@ -73,6 +74,10 @@ export async function handleApi(request: Request): Promise<Response> {
 	const { pathname } = new URL(request.url);
 	if (request.method === "GET" && pathname === "/api/overview") {
 		return Response.json(await getOverview());
+	}
+
+	if (request.method === "GET" && pathname === "/api/insights") {
+		return Response.json(await getInsights());
 	}
 
 	if (request.method === "POST") {

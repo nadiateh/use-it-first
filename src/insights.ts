@@ -7,6 +7,8 @@ const CURRENCY = "₱";
 
 type RunOutRow = { id: number; name: string; bought_on: string; average_days: number };
 type TotalsRow = { spent: number; items: number; unpriced: number };
+type MonthRow = { month: string; cents: number };
+type ThrownRow = { name: string; times: number };
 type WasteRow = { name: string; thrown: number; finished: number; wasted: number };
 
 export function predictDaysLeft(boughtOn: string, averageDays: number, date: string): number {
@@ -21,7 +23,7 @@ export function previousMonth(date: string): string {
 	return addDays(`${date.slice(0, 7)}-01`, -1).slice(0, 7);
 }
 
-export async function buildRunOutMessage() {
+export async function getRunningOut() {
 	const { results } = await env.DB.prepare(
 		`SELECT stock.id, stock.name, stock.bought_on, history.average_days
 		FROM stock_items AS stock
@@ -38,24 +40,33 @@ export async function buildRunOutMessage() {
 		HAVING COUNT(*) = 1`,
 	).all<RunOutRow>();
 
+	return results
+		.map((item) => ({
+			id: item.id,
+			name: item.name,
+			averageDays: Math.round(item.average_days),
+			daysLeft: predictDaysLeft(item.bought_on, item.average_days, today()),
+		}))
+		.filter((item) => item.daysLeft <= 3);
+}
+
+export async function buildRunOutMessage() {
 	const lines: Array<string> = [];
 	const buttons: Array<Array<Button>> = [];
 
-	for (const item of results) {
-		const daysLeft = predictDaysLeft(item.bought_on, item.average_days, today());
-		if (daysLeft <= 3) {
-			const guess = daysLeft > 0 ? `about ${formatDays(daysLeft)} left` : "may be finished already";
-			lines.push(
-				`• <b>${escapeHtml(item.name)}</b>: ${guess}\n   <i>usually lasts ${formatDays(Math.round(item.average_days))}</i>`,
-			);
-			buttons.push([
-				{
-					text: `🛒 Add ${item.name} to list`,
-					callback_data: `restock:${item.id}`,
-					style: "primary",
-				},
-			]);
-		}
+	for (const item of await getRunningOut()) {
+		const guess =
+			item.daysLeft > 0 ? `about ${formatDays(item.daysLeft)} left` : "may be finished already";
+		lines.push(
+			`• <b>${escapeHtml(item.name)}</b>: ${guess}\n   <i>usually lasts ${formatDays(item.averageDays)}</i>`,
+		);
+		buttons.push([
+			{
+				text: `🛒 Add ${item.name} to list`,
+				callback_data: `restock:${item.id}`,
+				style: "primary",
+			},
+		]);
 	}
 
 	if (lines.length === 0) {
@@ -109,4 +120,58 @@ export async function buildReport(month: string) {
 		}
 	}
 	return { text: lines.join("\n") };
+}
+
+export function lastMonths(date: string, count: number): Array<string> {
+	const months = [date.slice(0, 7)];
+	while (months.length < count) {
+		months.unshift(previousMonth(`${months[0]}-01`));
+	}
+	return months;
+}
+
+export async function getInsights() {
+	const months = lastMonths(today(), 6);
+	const [firstMonth] = months;
+
+	const spent = await env.DB.prepare(
+		`SELECT substr(bought_on, 1, 7) AS month, SUM(price_cents) AS cents
+		FROM stock_items
+		WHERE price_cents IS NOT NULL AND substr(bought_on, 1, 7) >= ?
+		GROUP BY month`,
+	)
+		.bind(firstMonth)
+		.all<MonthRow>();
+
+	const wasted = await env.DB.prepare(
+		`SELECT substr(ended_on, 1, 7) AS month, SUM(price_cents) AS cents
+		FROM stock_items
+		WHERE outcome = 'thrown' AND price_cents IS NOT NULL AND substr(ended_on, 1, 7) >= ?
+		GROUP BY month`,
+	)
+		.bind(firstMonth)
+		.all<MonthRow>();
+
+	const mostThrown = await env.DB.prepare(
+		`SELECT name, COUNT(*) AS times
+		FROM stock_items
+		WHERE outcome = 'thrown' AND substr(ended_on, 1, 7) >= ?
+		GROUP BY name COLLATE NOCASE
+		ORDER BY times DESC, name LIMIT 5`,
+	)
+		.bind(firstMonth)
+		.all<ThrownRow>();
+
+	const fillMonths = (rows: Array<MonthRow>) =>
+		months.map((month) => {
+			const cents = rows.find((row) => row.month === month)?.cents ?? 0;
+			return { month, cents, text: formatMoney(cents) };
+		});
+
+	return {
+		spent: fillMonths(spent.results),
+		wasted: fillMonths(wasted.results),
+		mostThrown: mostThrown.results,
+		runningOut: await getRunningOut(),
+	};
 }

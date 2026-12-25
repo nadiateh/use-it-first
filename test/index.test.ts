@@ -6,7 +6,7 @@ import { parseItems } from "../src/groceries";
 import { addDays, isRealDate, today } from "../src/dates";
 import { describeExpiry, groupName, parsePrice } from "../src/stock";
 import { escapeHtml } from "../src/telegram";
-import { formatMoney, predictDaysLeft, previousMonth } from "../src/insights";
+import { formatMoney, lastMonths, predictDaysLeft, previousMonth } from "../src/insights";
 
 it("shows that the bot is running", async () => {
 	const response = await exports.default.fetch("https://example.com/");
@@ -85,4 +85,8 @@ it("checks the price and expiry date from the app", () => {
 	expect(checkPurchase("", "")).toBeNull();
 	expect(checkPurchase("cheap", "")).toContain("number");
 	expect(checkPurchase("55", "2027-02-30")).toContain("date");
+});
+
+it("lists the months for the charts", () => {
+	expect(lastMonths("2027-02-15", 4)).toEqual(["2026-11", "2026-12", "2027-01", "2027-02"]);
 });
