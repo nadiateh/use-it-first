@@ -2,8 +2,11 @@ import { env } from "cloudflare:workers";
 import { addDays, today } from "./dates";
 import { addItems, buildListMessage, parseItems, removeItem } from "./groceries";
 import {
+	buildMorningMessage,
 	buildQuestion,
 	buildStockMessage,
+	endItem,
+	getStockName,
 	getUnfinishedItem,
 	moveToStock,
 	saveExpiry,
@@ -17,7 +20,8 @@ const HELP = `Hi! I'm Use It First, your grocery helper.
 
 need rice, shampoo, eggs - add items
 /list - show your grocery list
-/stock - show what you have at home`;
+/stock - show what you have at home
+/morning - preview your morning reminder`;
 
 async function askNextQuestion(chatId: number): Promise<void> {
 	const item = await getUnfinishedItem();
@@ -40,6 +44,12 @@ async function handleMessage(chatId: number, text: string): Promise<void> {
 	}
 	if (text === "/stock") {
 		await callTelegram("sendMessage", { chat_id: chatId, ...(await buildStockMessage()) });
+		return;
+	}
+
+	if (text === "/morning") {
+		const reminder = (await buildMorningMessage()) ?? { text: "Nothing needs using soon. 🎉" };
+		await callTelegram("sendMessage", { chat_id: chatId, ...reminder });
 		return;
 	}
 
@@ -79,6 +89,31 @@ async function handleButton(button: NonNullable<TelegramUpdate["callback_query"]
 	} else if (action === "expiry") {
 		await saveExpiry(id, value === "never" ? null : addDays(today(), Number(value)));
 		await askNextQuestion(chatId);
+	} else if (action === "finished" || action === "thrown") {
+		await endItem(id, action);
+		await callTelegram("editMessageText", {
+			chat_id: chatId,
+			message_id: button.message.message_id,
+			...(await buildStockMessage()),
+		});
+		const name = await getStockName(id);
+		await callTelegram("sendMessage", {
+			chat_id: chatId,
+			text: `${action === "finished" ? "✔️ Finished" : "🗑️ Thrown away"}: ${name}. Buy it again?`,
+			reply_markup: {
+				inline_keyboard: [[{ text: "🛒 Add to list", callback_data: `again:${id}` }]],
+			},
+		});
+	} else if (action === "again") {
+		const name = await getStockName(id);
+		if (name) {
+			await addItems([name]);
+		}
+		await callTelegram("editMessageText", {
+			chat_id: chatId,
+			message_id: button.message.message_id,
+			text: `🛒 ${name} is on your grocery list.`,
+		});
 	}
 }
 
@@ -115,5 +150,12 @@ export default {
 		}
 
 		return new Response("OK");
+	},
+
+	async scheduled(): Promise<void> {
+		const reminder = await buildMorningMessage();
+		if (reminder) {
+			await callTelegram("sendMessage", { chat_id: env.ALLOWED_CHAT_ID, ...reminder });
+		}
 	},
 } satisfies ExportedHandler;

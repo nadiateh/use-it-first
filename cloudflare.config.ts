@@ -1,4 +1,4 @@
-import { bindings, defineConfig } from "cf/config";
+import { bindings, defineConfig, triggers } from "cf/config";
 import * as entrypoint from "./src/index.ts" with { type: "cf-worker" };
 
 export default defineConfig({
@@ -6,6 +6,7 @@ export default defineConfig({
 		name: "use-it-first",
 		compatibilityDate: "2026-12-17",
 		entrypoint,
+		triggers: [triggers.scheduled({ schedule: "0 22 * * *" })],
 		observability: {
 			enabled: true,
 			logs: { enabled: true },

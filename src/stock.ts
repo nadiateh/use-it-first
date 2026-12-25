@@ -98,14 +98,51 @@ export function describeExpiry(expiresOn: string | null): string {
 export async function buildStockMessage() {
 	const { results } = await env.DB.prepare(
 		`SELECT id, name, expires_on, step FROM stock_items
-		WHERE step = 'done'
-		ORDER BY expires_on IS NULL, expires_on, name LIMIT 60`,
+		WHERE step = 'done' AND ended_on IS NULL
+		ORDER BY expires_on IS NULL, expires_on, name LIMIT 45`,
 	).all<StockItem>();
 
+	const lines = results.map((item) => `• ${item.name}: ${describeExpiry(item.expires_on)}`);
+	const buttons = results.map((item) => [
+		{ text: `✔️ Finished ${item.name}`, callback_data: `finished:${item.id}` },
+		{ text: "🗑️ Thrown away", callback_data: `thrown:${item.id}` },
+	]);
+
+	const text =
+		results.length === 0
+			? "You have nothing in stock. Tap ✅ on an item in /list."
+			: `🏠 At home, use the top ones first:\n\n${lines.join("\n")}`;
+
+	return { text, reply_markup: { inline_keyboard: buttons } };
+}
+
+export async function endItem(id: number, outcome: "finished" | "thrown"): Promise<void> {
+	await env.DB.prepare(
+		"UPDATE stock_items SET ended_on = ?, outcome = ? WHERE id = ? AND ended_on IS NULL",
+	)
+		.bind(today(), outcome, id)
+		.run();
+}
+
+export async function getStockName(id: number): Promise<string | null> {
+	return env.DB.prepare("SELECT name FROM stock_items WHERE id = ?").bind(id).first<string>("name");
+}
+
+export async function buildMorningMessage() {
+	const { results } = await env.DB.prepare(
+		`SELECT id, name, expires_on, step FROM stock_items
+		WHERE step = 'done' AND ended_on IS NULL AND expires_on <= ?
+		ORDER BY expires_on, name LIMIT 45`,
+	)
+		.bind(addDays(today(), 3))
+		.all<StockItem>();
+
 	if (results.length === 0) {
-		return { text: "You have nothing in stock yet. Tap ✅ on an item in /list." };
+		return null;
 	}
 
 	const lines = results.map((item) => `• ${item.name}: ${describeExpiry(item.expires_on)}`);
-	return { text: `🏠 At home, use the top ones first:\n\n${lines.join("\n")}` };
+	return {
+		text: `☀️ Good morning! Use these first:\n\n${lines.join("\n")}\n\nUpdate them in /stock`,
+	};
 }
