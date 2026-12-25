@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import { addDays, today } from "./dates";
 import { addItems, buildListMessage, parseItems, removeItem } from "./groceries";
+import { buildReport, buildRunOutMessage, previousMonth } from "./insights";
 import {
 	buildMorningMessage,
 	buildQuestion,
@@ -21,7 +22,20 @@ const HELP = `Hi! I'm Use It First, your grocery helper.
 need rice, shampoo, eggs - add items
 /list - show your grocery list
 /stock - show what you have at home
-/morning - preview your morning reminder`;
+/morning - preview your morning reminder
+/report - this month's spending and waste`;
+
+async function sendReminders(chatId: number | string): Promise<number> {
+	const messages = [await buildMorningMessage(), await buildRunOutMessage()];
+	let sent = 0;
+	for (const message of messages) {
+		if (message) {
+			await callTelegram("sendMessage", { chat_id: chatId, ...message });
+			sent += 1;
+		}
+	}
+	return sent;
+}
 
 async function askNextQuestion(chatId: number): Promise<void> {
 	const item = await getUnfinishedItem();
@@ -48,8 +62,14 @@ async function handleMessage(chatId: number, text: string): Promise<void> {
 	}
 
 	if (text === "/morning") {
-		const reminder = (await buildMorningMessage()) ?? { text: "Nothing needs using soon. 🎉" };
-		await callTelegram("sendMessage", { chat_id: chatId, ...reminder });
+		if ((await sendReminders(chatId)) === 0) {
+			await callTelegram("sendMessage", { chat_id: chatId, text: "Nothing needs attention. 🎉" });
+		}
+		return;
+	}
+	if (/^\/report( \d{4}-\d{2})?$/.test(text)) {
+		const month = text.split(" ")[1] ?? today().slice(0, 7);
+		await callTelegram("sendMessage", { chat_id: chatId, ...(await buildReport(month)) });
 		return;
 	}
 
@@ -112,8 +132,14 @@ async function handleButton(button: NonNullable<TelegramUpdate["callback_query"]
 		await callTelegram("editMessageText", {
 			chat_id: chatId,
 			message_id: button.message.message_id,
-			text: `🛒 ${name} is on your grocery list.`,
+						text: `🛒 ${name} is on your grocery list.`,
 		});
+	} else if (action === "restock") {
+		const name = await getStockName(id);
+		if (name) {
+			await addItems([name]);
+		}
+		await callTelegram("sendMessage", { chat_id: chatId, ...(await buildListMessage()) });
 	}
 }
 
@@ -153,9 +179,11 @@ export default {
 	},
 
 	async scheduled(): Promise<void> {
-		const reminder = await buildMorningMessage();
-		if (reminder) {
-			await callTelegram("sendMessage", { chat_id: env.ALLOWED_CHAT_ID, ...reminder });
+		await sendReminders(env.ALLOWED_CHAT_ID);
+
+		if (today().endsWith("-01")) {
+			const report = await buildReport(previousMonth(today()));
+			await callTelegram("sendMessage", { chat_id: env.ALLOWED_CHAT_ID, ...report });
 		}
 	},
 } satisfies ExportedHandler;

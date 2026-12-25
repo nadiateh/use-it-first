@@ -6,7 +6,7 @@ export default defineConfig({
 		name: "use-it-first",
 		compatibilityDate: "2026-12-17",
 		entrypoint,
-		triggers: [triggers.scheduled({ schedule: "0 22 * * *" })],
+		triggers: [triggers.scheduled({ schedule: "0 23 * * *" })],
 		observability: {
 			enabled: true,
 			logs: { enabled: true },

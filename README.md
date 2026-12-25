@@ -10,9 +10,9 @@ A private Telegram bot for managing household groceries.
 - Home stock and expiry dates
 - Morning reminders
 - Tracks finished and wasted items
+- Run-out predictions
+- Monthly spending and waste report
 
 ## Built with
 TypeScript, Cloudflare Workers, Cloudflare D1 (SQL) and the Telegram Bot API
 
-## Planned
-- Run-out predictions
