@@ -1,4 +1,8 @@
 /* eslint-disable no-console */
+const workerUrl = process.argv[2]?.replace(/\/$/, "");
+if (!workerUrl) {
+	throw new Error("Add your workers.dev address to the end of the command.");
+}
 async function callTelegram(method, data) {
 	const response = await fetch(
 		`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/${method}`,
@@ -14,6 +18,7 @@ async function callTelegram(method, data) {
 
 await callTelegram("setMyCommands", {
 	commands: [
+		{ command: "app", description: "📱 Open the app" },
 		{ command: "list", description: "🛒 Grocery list" },
 		{ command: "stock", description: "🏠 What you have at home" },
 		{ command: "morning", description: "☀️ What needs attention today" },
@@ -29,4 +34,8 @@ await callTelegram("setMyDescription", {
 
 await callTelegram("setMyShortDescription", {
 	short_description: "Private grocery, expiry and waste tracker.",
+});
+
+await callTelegram("setChatMenuButton", {
+	menu_button: { type: "web_app", text: "Open app", web_app: { url: `${workerUrl}/app/` } },
 });

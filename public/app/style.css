@@ -1,0 +1,130 @@
+:root {
+	color-scheme: light dark;
+	--page: var(--tg-theme-secondary-bg-color, #f3f4f1);
+	--card: var(--tg-theme-bg-color, #ffffff);
+	--text: var(--tg-theme-text-color, #1c211d);
+	--muted: var(--tg-theme-hint-color, #69716b);
+	--accent: #2c7a4b;
+	--red: #c0392b;
+	--orange: #b45f06;
+}
+
+* {
+	box-sizing: border-box;
+}
+
+body {
+	margin: 0;
+	padding: 24px 16px 96px;
+	background: var(--page);
+	color: var(--text);
+	font:
+		16px/1.45 system-ui,
+		sans-serif;
+}
+
+h1 {
+	margin: 0 0 4px;
+	font-size: 26px;
+	line-height: 1.2;
+}
+
+h2 {
+	margin: 28px 0 8px;
+	font-size: 16px;
+}
+
+.summary,
+.message {
+	margin: 0;
+	color: var(--muted);
+}
+
+.message {
+	padding: 24px 0;
+}
+
+ul {
+	margin: 0;
+	padding: 0;
+	border-radius: 12px;
+	background: var(--card);
+	list-style: none;
+}
+
+li {
+	display: flex;
+	justify-content: space-between;
+	gap: 16px;
+	padding: 14px 16px;
+}
+
+li + li {
+	border-top: 1px solid color-mix(in srgb, var(--muted) 22%, transparent);
+}
+
+.name {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.days {
+	flex-shrink: 0;
+	color: var(--muted);
+	font-variant-numeric: tabular-nums;
+}
+
+.days.now {
+	color: var(--red);
+	font-weight: 600;
+}
+
+.days.soon {
+	color: var(--orange);
+	font-weight: 600;
+}
+
+nav {
+	position: fixed;
+	inset: auto 0 0;
+	display: flex;
+	padding: 8px 16px calc(8px + env(safe-area-inset-bottom));
+	background: var(--card);
+	border-top: 1px solid color-mix(in srgb, var(--muted) 22%, transparent);
+}
+
+nav button {
+	flex: 1;
+	min-height: 48px;
+	border: 0;
+	border-radius: 10px;
+	background: none;
+	color: var(--muted);
+	font: inherit;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+nav button[aria-pressed="true"] {
+	background: var(--accent);
+	color: #ffffff;
+}
+
+nav button:focus-visible {
+	outline: 2px solid var(--text);
+	outline-offset: 2px;
+}
+
+@media (prefers-color-scheme: dark) {
+	:root {
+		--page: var(--tg-theme-secondary-bg-color, #151816);
+		--card: var(--tg-theme-bg-color, #1f2421);
+		--text: var(--tg-theme-text-color, #eef1ee);
+		--muted: var(--tg-theme-hint-color, #9aa39c);
+	}
+}
+
+:root.dark {
+	--red: #ff8a7a;
+	--orange: #f2b35e;
+}

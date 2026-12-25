@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Use It First</title>
+		<script src="https://telegram.org/js/telegram-web-app.js"></script>
+		<link rel="stylesheet" href="/app/style.css" />
+	</head>
+	<body>
+		<main id="content" aria-live="polite">
+			<p class="message">Loading your groceries…</p>
+		</main>
+
+		<nav>
+			<button type="button" data-tab="home" aria-pressed="true">Home</button>
+			<button type="button" data-tab="groceries" aria-pressed="false">Groceries</button>
+		</nav>
+
+		<script type="module" src="/app/app.js"></script>
+	</body>
+</html>

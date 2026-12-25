@@ -1,4 +1,5 @@
-import { exports } from "cloudflare:workers";
+import { env, exports } from "cloudflare:workers";
+import { createHash, isOwner } from "../src/auth";
 import { expect, it } from "vite-plus/test";
 import { parseItems } from "../src/groceries";
 import { addDays, isRealDate, today } from "../src/dates";
@@ -55,4 +56,25 @@ it("predicts when an item will run out", () => {
 it("prepares report values", () => {
 	expect(formatMoney(125_050)).toBe("₱1,250.50");
 	expect(previousMonth("2027-01-01")).toBe("2026-12");
+});
+
+async function openAppAs(userId: string, token: string): Promise<Request> {
+	const fields = new URLSearchParams({
+		auth_date: String(Math.floor(Date.now() / 1000)),
+		user: `{"id":${userId}}`,
+	});
+	fields.set("hash", await createHash(fields, token));
+	return new Request("https://example.com/api/overview", {
+		headers: { Authorization: `tma ${fields.toString()}` },
+	});
+}
+
+it("only lets the owner open the app", async () => {
+	env.TELEGRAM_BOT_TOKEN = "test-token";
+	env.ALLOWED_CHAT_ID = "42";
+
+	expect(await isOwner(await openAppAs("42", "test-token"))).toBe(true);
+	expect(await isOwner(await openAppAs("7", "test-token"))).toBe(false);
+	expect(await isOwner(await openAppAs("42", "wrong-token"))).toBe(false);
+	expect(await isOwner(new Request("https://example.com/api/overview"))).toBe(false);
 });

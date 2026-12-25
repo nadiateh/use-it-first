@@ -1,4 +1,5 @@
 import { env } from "cloudflare:workers";
+import { handleApi } from "./api";
 import { addDays, today } from "./dates";
 import { addItems, buildListMessage, parseItems, removeItem } from "./groceries";
 import { buildReport, buildRunOutMessage, previousMonth } from "./insights";
@@ -24,7 +25,7 @@ Your household grocery helper.
 <code>need rice, shampoo, eggs</code>
 
 <b>See everything else</b>
-Use the buttons below, or tap <b>Menu</b> for commands.`;
+Use the buttons below, or send /app to open the app.`;
 
 const SHORTCUTS: Record<string, string> = {
 	"🛒 List": "/list",
@@ -60,7 +61,7 @@ async function askNextQuestion(chatId: number): Promise<void> {
 	await callTelegram("sendMessage", { chat_id: chatId, ...message });
 }
 
-async function handleMessage(chatId: number, text: string): Promise<void> {
+async function handleMessage(chatId: number, text: string, appUrl: string): Promise<void> {
 	if (/^need\b/i.test(text)) {
 		const items = parseItems(text);
 		if (items.length > 0) {
@@ -75,6 +76,17 @@ async function handleMessage(chatId: number, text: string): Promise<void> {
 	}
 	if (text === "/stock") {
 		await callTelegram("sendMessage", { chat_id: chatId, ...(await buildStockMessage()) });
+		return;
+	}
+
+	if (text === "/app") {
+		await callTelegram("sendMessage", {
+			chat_id: chatId,
+			text: "📱 See your groceries and home stock in one place.",
+			reply_markup: {
+				inline_keyboard: [[{ text: "Open app", web_app: { url: appUrl }, style: "primary" }]],
+			},
+		});
 		return;
 	}
 
@@ -168,6 +180,10 @@ async function handleButton(button: NonNullable<TelegramUpdate["callback_query"]
 
 export default {
 	async fetch(request): Promise<Response> {
+		const url = new URL(request.url);
+		if (url.pathname.startsWith("/api/")) {
+			return handleApi(request);
+		}
 		if (request.method !== "POST") {
 			return new Response("Use It First is running!");
 		}
@@ -194,7 +210,7 @@ export default {
 
 		if (message?.text) {
 			const text = message.text.trim();
-			await handleMessage(message.chat.id, SHORTCUTS[text] ?? text);
+			await handleMessage(message.chat.id, SHORTCUTS[text] ?? text, `${url.origin}/app/`);
 		} else if (button) {
 			await handleButton(button);
 		}
