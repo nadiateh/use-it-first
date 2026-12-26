@@ -22,6 +22,12 @@ export function escapeHtml(text: string): string {
 	return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 }
 
+type OutgoingMessage = { reply_markup?: { inline_keyboard?: Array<unknown> } };
+
+export function hasButtons(data: OutgoingMessage): boolean {
+	return (data.reply_markup?.inline_keyboard?.length ?? 0) > 0;
+}
+
 export async function callTelegram(method: string, data: object): Promise<void> {
 	const url = `https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/${method}`;
 	const response = await fetch(url, {
@@ -32,5 +38,13 @@ export async function callTelegram(method: string, data: object): Promise<void> 
 
 	if (!response.ok) {
 		console.error("Telegram error:", await response.text());
+		return;
+	}
+
+	if (method === "sendMessage" && hasButtons(data)) {
+		const { result } = await response.json<{ result: { message_id: number } }>();
+		await env.DB.prepare("INSERT OR IGNORE INTO button_messages (message_id) VALUES (?)")
+			.bind(result.message_id)
+			.run();
 	}
 }

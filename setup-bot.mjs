@@ -23,6 +23,7 @@ await callTelegram("setMyCommands", {
 		{ command: "stock", description: "🏠 What you have at home" },
 		{ command: "morning", description: "☀️ What needs attention today" },
 		{ command: "report", description: "📊 Spending and waste this month" },
+		{ command: "hide", description: "🙈 Hide old buttons" },
 		{ command: "start", description: "👋 Help and buttons" },
 	],
 });

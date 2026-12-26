@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
 import { handleApi } from "./api";
+import { hideButtons } from "./buttons";
 import { addDays, today } from "./dates";
 import { addItems, buildListMessage, parseItems, removeItem } from "./groceries";
 import { buildReport, buildRunOutMessage, previousMonth } from "./insights";
@@ -76,6 +77,11 @@ async function handleMessage(chatId: number, text: string, appUrl: string): Prom
 	}
 	if (text === "/stock") {
 		await callTelegram("sendMessage", { chat_id: chatId, ...(await buildStockMessage()) });
+		return;
+	}
+
+	if (text === "/hide") {
+		await callTelegram("sendMessage", { chat_id: chatId, text: "🙈 Buttons hidden." });
 		return;
 	}
 
@@ -210,6 +216,7 @@ export default {
 
 		if (message?.text) {
 			const text = message.text.trim();
+			await hideButtons(message.chat.id);
 			await handleMessage(message.chat.id, SHORTCUTS[text] ?? text, `${url.origin}/app/`);
 		} else if (button) {
 			await handleButton(button);

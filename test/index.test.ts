@@ -5,7 +5,7 @@ import { expect, it } from "vite-plus/test";
 import { parseItems } from "../src/groceries";
 import { addDays, isRealDate, today } from "../src/dates";
 import { describeExpiry, groupName, parsePrice } from "../src/stock";
-import { escapeHtml } from "../src/telegram";
+import { escapeHtml, hasButtons } from "../src/telegram";
 import { formatMoney, lastMonths, predictDaysLeft, previousMonth } from "../src/insights";
 
 it("shows that the bot is running", async () => {
@@ -89,4 +89,10 @@ it("checks the price and expiry date from the app", () => {
 
 it("lists the months for the charts", () => {
 	expect(lastMonths("2027-02-15", 4)).toEqual(["2026-11", "2026-12", "2027-01", "2027-02"]);
+});
+
+it("knows which messages have buttons to hide", () => {
+	expect(hasButtons({ reply_markup: { inline_keyboard: [[{ text: "Skip" }]] } })).toBe(true);
+	expect(hasButtons({ reply_markup: { inline_keyboard: [] } })).toBe(false);
+	expect(hasButtons({})).toBe(false);
 });
